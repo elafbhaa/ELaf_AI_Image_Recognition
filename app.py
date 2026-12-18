@@ -284,7 +284,9 @@ def demo(task, intro, upload_tip):
         st.caption(upload_tip)
         file = st.file_uploader("Upload a photo", type=["jpg", "jpeg", "png"], key=f"up_{task}",
                                 on_change=lambda: st.session_state.update({f"last_{task}": "upload"}))
-        if task == "digits" and st.checkbox("📷 Use my camera instead", key=f"usecam_{task}"):
+        if st.checkbox("📷 Use my camera instead", key=f"usecam_{task}"):
+            if task == "fashion":
+                st.caption("Hold the item in front of a **plain wall** so it fills most of the picture.")
             shot = st.camera_input("Take a picture", key=f"cam_{task}",
                                    on_change=lambda: st.session_state.update({f"last_{task}": "camera"}))
 
