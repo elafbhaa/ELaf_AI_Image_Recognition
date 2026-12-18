@@ -163,13 +163,14 @@ def prepare_digit_photo(img):
 def prepare_fashion_photo(img):
     gray = np.array(ImageOps.exif_transpose(img).convert("L"), "float32")
     h, w = gray.shape
-    b = max(2, int(min(h, w) * 0.06))
+    b = max(2, int(min(h, w) * 0.04))
     edge = np.concatenate([gray[:b].ravel(), gray[-b:].ravel(), gray[:, :b].ravel(), gray[:, -b:].ravel()])
-    if edge.std() > 40:
+    hist = np.histogram(edge, bins=32, range=(0, 256))[0]
+    bg = (np.argmax(hist) + 0.5) * 8                    # most common colour around the edge = background
+    plain_share = np.mean(np.abs(edge - bg) <= 22)      # how much of the edge is that plain background
+    if plain_share < 0.55:
         # Busy background (a room, a hand, furniture): the model would only guess, so we don't.
         raise ValueError("busy background")
-    border = np.concatenate([gray[0], gray[-1], gray[:, 0], gray[:, -1]])
-    bg = np.median(border)
     if bg > 127:                              # light background: invert to light-on-black
         gray, bg = 255 - gray, 255 - bg
     obj = np.clip(gray - bg, 0, 255)
