@@ -162,6 +162,12 @@ def prepare_digit_photo(img):
 
 def prepare_fashion_photo(img):
     gray = np.array(ImageOps.exif_transpose(img).convert("L"), "float32")
+    h, w = gray.shape
+    b = max(2, int(min(h, w) * 0.06))
+    edge = np.concatenate([gray[:b].ravel(), gray[-b:].ravel(), gray[:, :b].ravel(), gray[:, -b:].ravel()])
+    if edge.std() > 40:
+        # Busy background (a room, a hand, furniture): the model would only guess, so we don't.
+        raise ValueError("busy background")
     border = np.concatenate([gray[0], gray[-1], gray[:, 0], gray[:, -1]])
     bg = np.median(border)
     if bg > 127:                              # light background: invert to light-on-black
@@ -278,7 +284,7 @@ def demo(task, intro, upload_tip):
         st.caption(upload_tip)
         file = st.file_uploader("Upload a photo", type=["jpg", "jpeg", "png"], key=f"up_{task}",
                                 on_change=lambda: st.session_state.update({f"last_{task}": "upload"}))
-        if st.checkbox("📷 Use my camera instead", key=f"usecam_{task}"):
+        if task == "digits" and st.checkbox("📷 Use my camera instead", key=f"usecam_{task}"):
             shot = st.camera_input("Take a picture", key=f"cam_{task}",
                                    on_change=lambda: st.session_state.update({f"last_{task}": "camera"}))
 
@@ -293,6 +299,13 @@ def demo(task, intro, upload_tip):
             if task == "digits":
                 st.caption("📌 This demo reads **handwritten numbers**. "
                            "For a photo of clothes, shoes or a bag, choose **👕 Clothes & Shoes** above.")
+        except ValueError as err:
+            if "busy" in str(err):
+                st.info("🙂 This photo has a busy background (a room, a hand, furniture), so the AI "
+                        "can't see the item clearly. Try **one item on a plain, light background**, "
+                        "like a photo from an online shop.")
+            else:
+                st.info("🙂 We couldn't read that photo. " + upload_tip)
         except Exception:
             st.info("🙂 We couldn't read that photo. " + upload_tip)
     elif f"pick_{task}" in st.session_state:
@@ -350,8 +363,9 @@ if st.session_state.page == "digits":
          "Write one number on white paper with a dark pen, then take a clear photo of it.")
 else:
     demo("fashion",
-         "The AI recognises 10 kinds of clothes, shoes and bags.",
-         "Use a photo of one item (T-shirt, trousers, dress, coat, shoe, bag…) on a plain background.")
+         "The AI recognises these 10 items: 👕 T-shirt · 👖 Trouser · 🧥 Pullover · 👗 Dress · 🧥 Coat · "
+         "🩴 Sandal · 👔 Shirt · 👟 Sneaker · 👜 Bag · 🥾 Ankle boot",
+         "Works best with **one item on a plain, light background**, like a photo from an online shop.")
 
 st.markdown("""
 <div class="footer">
