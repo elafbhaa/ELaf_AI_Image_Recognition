@@ -11,7 +11,7 @@ Choose a demo from the menu on the left:
 | Demo | What it recognises | Test accuracy |
 |---|---|---|
 | ✍️ Handwritten Numbers | digits 0–9 | **98.6%** |
-| 👕 Clothes & Shoes | T-shirt/top, trouser, pullover, dress, coat, sandal, shirt, sneaker, bag, ankle boot | **89.9%** |
+| 👕 Clothes & Shoes | T-shirt/top, trouser, pullover, dress, coat, sandal, shirt, sneaker, bag, ankle boot | **88.3%** |
 
 ## How to use
 - **🖼️ Try an example**: open it and click **Try** under any image for an instant result.
@@ -32,17 +32,17 @@ it shows its "best guess" and asks for a clearer photo.
 | Model | Dataset | Architecture |
 |---|---|---|
 | Digits CNN | MNIST (60,000 train / 10,000 test) | 2 × (Conv2D → BatchNorm → MaxPool → Dropout) → Dense(128) → Dropout → Dense(10, Softmax) |
-| Fashion CNN | Fashion-MNIST (60,000 train / 10,000 test) | 2 × (Conv2D → MaxPool) → Dense(64) → Dense(10, Softmax) |
+| Fashion CNN | Fashion-MNIST (60,000 train / 10,000 test) | 2 × (Conv2D → BatchNorm → Conv2D → MaxPool → Dropout) → Dense(128) → Dropout → Dense(10, Softmax), trained with augmentation (shift, zoom, rotation, contrast, brightness) so it copes better with real photos |
 
-Both were trained with TensorFlow/Keras (Adam optimizer, sparse categorical cross-entropy, 5 epochs).
+Both were trained with TensorFlow/Keras (Adam optimizer, sparse categorical cross-entropy).
 
 ## Notebooks
-The full training process, with results and charts, is in the `notebooks/` folder:
+The full training process, with results and charts, is in these notebooks:
 
 | Notebook | What it shows |
 |---|---|
-| [`Digit_Recognition_MNIST.ipynb`](notebooks/Digit_Recognition_MNIST.ipynb) | Data exploration, CNN training, evaluation, mistakes analysis, and cleaning a real phone photo of a digit |
-| [`Fashion_MNIST_Classification.ipynb`](notebooks/Fashion_MNIST_Classification.ipynb) | Dense network (ANN) vs CNN comparison on clothing images |
+| [`Digit_Recognition_MNIST.ipynb`](Digit_Recognition_MNIST.ipynb) | Data exploration, CNN training, evaluation, mistakes analysis, and cleaning a real phone photo of a digit |
+| [`Fashion_MNIST_Classification.ipynb`](Fashion_MNIST_Classification.ipynb) | Dense network (ANN) vs CNN comparison on clothing images |
 
 ## Reliability
 - Models are loaded and warmed up once when the app starts, so the first click is fast.
@@ -57,9 +57,9 @@ playground-app/
 ├── app.py
 ├── requirements.txt
 ├── README.md
-├── notebooks/
-│   ├── Digit_Recognition_MNIST.ipynb
-│   └── Fashion_MNIST_Classification.ipynb
+├── Digit_Recognition_MNIST.ipynb
+├── Fashion_MNIST_Classification.ipynb
+├── Generate model and samples.txt   # Colab code that trains the models and picks the examples
 ├── models/
 │   ├── mnist_cnn.keras
 │   └── fashion_cnn.keras

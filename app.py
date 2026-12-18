@@ -73,7 +73,22 @@ def build_fashion_cnn():
         L.Dense(10, activation="softmax")])
 
 
-BUILDERS = {"models/mnist_cnn.keras": build_digits_cnn, "models/fashion_cnn.keras": build_fashion_cnn}
+def build_fashion_cnn_v2():
+    """Stronger clothes model (trained with augmentation) – better on real photos."""
+    L = keras.layers
+    return keras.Sequential([
+        keras.Input((28, 28, 1)),
+        L.Conv2D(32, 3, padding="same", activation="relu"), L.BatchNormalization(),
+        L.Conv2D(32, 3, padding="same", activation="relu"), L.MaxPooling2D(), L.Dropout(0.2),
+        L.Conv2D(64, 3, padding="same", activation="relu"), L.BatchNormalization(),
+        L.Conv2D(64, 3, padding="same", activation="relu"), L.MaxPooling2D(), L.Dropout(0.3),
+        L.Flatten(), L.Dense(128, activation="relu"), L.Dropout(0.4),
+        L.Dense(10, activation="softmax")])
+
+
+# Possible architectures for each file (the first one that matches the saved weights is used)
+BUILDERS = {"models/mnist_cnn.keras": [build_digits_cnn],
+            "models/fashion_cnn.keras": [build_fashion_cnn_v2, build_fashion_cnn]}
 
 
 @st.cache_resource(show_spinner="Starting the AI model…")
@@ -88,11 +103,17 @@ def load_model(path):
         # A model saved with a different Keras version may not load directly.
         # Rebuild the same architecture in code and load only the trained weights.
         print(f"[app] load_model failed ({type(err).__name__}); loading weights instead")
-        try:
-            model = BUILDERS[path]()
-            model.load_weights(full)
-        except Exception as err2:
-            print(f"[app] could not load {full}: {err2}")
+        model = None
+        for build in BUILDERS[path]:
+            try:
+                candidate = build()
+                candidate.load_weights(full)
+                model = candidate
+                break
+            except Exception as err2:
+                print(f"[app] {build.__name__} did not match: {type(err2).__name__}")
+        if model is None:
+            print(f"[app] could not load {full}")
             return None
     model.predict(np.zeros((1, 28, 28, 1), "float32"), verbose=0)   # warm-up: first real prediction is instant
     return model
