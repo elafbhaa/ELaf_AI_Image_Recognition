@@ -237,7 +237,8 @@ def show_result(task, img28, preview=None):
     name, icon, conf = cfg["classes"][top], cfg["icons"][top], float(probs[top])
     sure = conf >= CONFIDENT
     color = BLUE if sure else "#F59E0B"
-    label = "The AI says this is:" if sure else "Best guess:"
+    what = "number" if task == "digits" else "item"
+    label = f"The AI reads this {what} as:" if sure else f"Best guess for this {what}:"
     note = f"{conf:.0%} confident" if sure else f"Only {conf:.0%} sure. Try a clearer photo."
 
     col_img, col_res = st.columns([1, 2])
@@ -289,6 +290,9 @@ def demo(task, intro, upload_tip):
         try:
             original = Image.open(photo)
             show_result(task, PREPARE[task](original), preview=ImageOps.exif_transpose(original))
+            if task == "digits":
+                st.caption("📌 This demo reads **handwritten numbers**. "
+                           "For a photo of clothes, shoes or a bag, choose **👕 Clothes & Shoes** above.")
         except Exception:
             st.info("🙂 We couldn't read that photo. " + upload_tip)
     elif f"pick_{task}" in st.session_state:
