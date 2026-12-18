@@ -34,7 +34,7 @@ TASKS = {
         "icons": ["👕", "👖", "🧥", "👗", "🧥", "🩴", "👔", "👟", "👜", "🥾"],
     },
 }
-CONFIDENT = 0.60   # below this we tell the user the model is not sure
+CONFIDENT = {"digits": 0.60, "fashion": 0.80}   # below this we tell the user the model is not sure
 
 
 # ---------------------------------------------------------------
@@ -242,7 +242,7 @@ def show_result(task, img28, preview=None):
     probs = model.predict(img28.reshape(1, 28, 28, 1), verbose=0)[0]
     top = int(np.argmax(probs))
     name, icon, conf = cfg["classes"][top], cfg["icons"][top], float(probs[top])
-    sure = conf >= CONFIDENT
+    sure = conf >= CONFIDENT[task]
     color = BLUE if sure else "#F59E0B"
     what = "number" if task == "digits" else "item"
     label = f"The AI reads this {what} as:" if sure else f"Best guess for this {what}:"
