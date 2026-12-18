@@ -14,7 +14,7 @@ from scipy import ndimage
 from tensorflow import keras
 
 APP_DIR = Path(__file__).resolve().parent
-st.set_page_config(page_title="AI Image Recognition", page_icon="🖼️", layout="centered")
+st.set_page_config(page_title="AI Image Recognition", page_icon="✨", layout="centered")
 
 # ---------------------------------------------------------------
 # Settings
@@ -187,6 +187,42 @@ PREPARE = {"digits": prepare_digit_photo, "fashion": prepare_fashion_photo}
 
 
 # ---------------------------------------------------------------
+# Look & feel (same style family as the Emotion Recognition app, in blue)
+# ---------------------------------------------------------------
+BLUE, BLUE_DARK = "#3B82F6", "#1D4ED8"
+
+st.markdown(f"""
+<style>
+.block-container {{ max-width: 760px; padding-top: 3.5rem; }}
+.hero {{
+    background: linear-gradient(180deg, #DBEAFE 0%, #EFF6FF 100%);
+    border-radius: 18px; padding: 22px 20px 18px; text-align: center; margin-bottom: 1.2rem;
+}}
+.hero h1 {{ color: #0F172A; font-size: 2.1rem; margin: 0; padding: 0; font-weight: 800; }}
+.hero h3 {{ color: #1E293B; font-size: 1.15rem; margin: 6px 0 16px; font-weight: 500; }}
+.hero .icons {{ display: flex; justify-content: center; gap: 34px; }}
+.hero .icons div {{ font-size: 2.1rem; line-height: 1.1; }}
+.hero .icons span {{ display: block; font-size: .72rem; color: #475569; margin-top: 6px; }}
+.hero .tag {{ display: flex; justify-content: space-between; font-size: .62rem;
+              font-weight: 700; letter-spacing: .18em; color: {BLUE_DARK}; margin: -8px 0 4px; }}
+.stButton > button[kind="primary"] {{ background: {BLUE}; border-color: {BLUE}; color: #fff; }}
+.stButton > button[kind="primary"]:hover {{ background: {BLUE_DARK}; border-color: {BLUE_DARK}; }}
+.result {{
+    background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 16px;
+    padding: 18px 20px; text-align: center; color: #0F172A;
+}}
+.result .label {{ font-size: .95rem; color: #475569; margin: 0; }}
+.result .answer {{ font-size: 2.6rem; font-weight: 800; margin: 2px 0 10px; }}
+.result .bar {{ background: #DBEAFE; border-radius: 99px; height: 12px; overflow: hidden; }}
+.result .fill {{ height: 100%; border-radius: 99px; }}
+.result .conf {{ font-size: .85rem; color: #475569; margin-top: 6px; }}
+.footer {{ text-align: center; font-size: .8rem; color: #94A3B8; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #E2E8F0; }}
+.footer b {{ color: {BLUE_DARK}; }}
+</style>
+""", unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------
 # Showing the result
 # ---------------------------------------------------------------
 def show_result(task, img28, preview=None):
@@ -199,21 +235,22 @@ def show_result(task, img28, preview=None):
     probs = model.predict(img28.reshape(1, 28, 28, 1), verbose=0)[0]
     top = int(np.argmax(probs))
     name, icon, conf = cfg["classes"][top], cfg["icons"][top], float(probs[top])
+    sure = conf >= CONFIDENT
+    color = BLUE if sure else "#F59E0B"
+    label = "The AI says this is:" if sure else "Best guess:"
+    note = f"{conf:.0%} confident" if sure else f"Only {conf:.0%} sure. Try a clearer photo."
 
     col_img, col_res = st.columns([1, 2])
     with col_img:
         st.image(preview if preview is not None else np.uint8(img28 * 255), width=170)
     with col_res:
-        if conf >= CONFIDENT:
-            st.markdown(f"<p style='font-size:1.1rem;margin:0'>The AI says this is:</p>"
-                        f"<p style='font-size:3rem;font-weight:700;margin:0'>{icon} {name}</p>",
-                        unsafe_allow_html=True)
-            st.progress(conf, text=f"{conf:.0%} confident")
-        else:
-            st.markdown(f"<p style='font-size:1.1rem;margin:0'>Best guess:</p>"
-                        f"<p style='font-size:2.2rem;font-weight:700;margin:0'>{icon} {name}</p>",
-                        unsafe_allow_html=True)
-            st.progress(conf, text=f"Only {conf:.0%} sure. Try a clearer photo.")
+        st.markdown(f"""
+        <div class="result">
+          <p class="label">{label}</p>
+          <p class="answer">{icon} {name}</p>
+          <div class="bar"><div class="fill" style="width:{conf * 100:.0f}%;background:{color}"></div></div>
+          <p class="conf">{note}</p>
+        </div>""", unsafe_allow_html=True)
 
 
 def demo(task, intro, upload_tip):
@@ -234,13 +271,15 @@ def demo(task, intro, upload_tip):
                         st.session_state[f"pick_{task}"] = label
                         st.session_state[f"last_{task}"] = "sample"
 
-    # 2. Your own photo
+    # 2. Your own photo (camera only starts when the visitor asks for it)
+    shot = None
     with st.expander("📷 Use your own photo", expanded=not samples):
         st.caption(upload_tip)
         file = st.file_uploader("Upload a photo", type=["jpg", "jpeg", "png"], key=f"up_{task}",
                                 on_change=lambda: st.session_state.update({f"last_{task}": "upload"}))
-        shot = st.camera_input("Or take a picture", key=f"cam_{task}",
-                               on_change=lambda: st.session_state.update({f"last_{task}": "camera"}))
+        if st.checkbox("📷 Use my camera instead", key=f"usecam_{task}"):
+            shot = st.camera_input("Take a picture", key=f"cam_{task}",
+                                   on_change=lambda: st.session_state.update({f"last_{task}": "camera"}))
 
     st.divider()
     last = st.session_state.get(f"last_{task}")
@@ -263,27 +302,56 @@ def demo(task, intro, upload_tip):
 # ---------------------------------------------------------------
 # Page
 # ---------------------------------------------------------------
-st.title("🖼️ AI Image Recognition")
-st.write("Show the AI an image and it tells you what it sees, in about a second.")
+st.markdown("""
+<div class="hero">
+  <div class="tag"><span>AI DEMO</span><span>AI DEMO</span></div>
+  <h1>AI Image Recognition</h1>
+  <h3>Using Deep Learning</h3>
+  <div class="icons">
+    <div>✍️<span>Numbers</span></div>
+    <div>👕<span>Clothes</span></div>
+    <div>👟<span>Shoes</span></div>
+    <div>👜<span>Bags</span></div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
 for t in TASKS:                     # load both models up front, so the first click is fast
     load_model(TASKS[t]["model"])
 
-with st.sidebar:
-    st.header("Choose a demo")
-    page = st.radio("Choose a demo", ["✍️ Handwritten Numbers", "👕 Clothes & Shoes"],
-                    label_visibility="collapsed")
+def wide_button(container, label, **kw):
+    """Full-width button on any Streamlit version."""
+    try:
+        return container.button(label, width="stretch", **kw)
+    except TypeError:
+        return container.button(label, use_container_width=True, **kw)
 
-if page.startswith("✍️"):
-    st.subheader("✍️ Handwritten Numbers")
+
+if "page" not in st.session_state:
+    st.session_state.page = "digits"
+b1, b2 = st.columns(2)
+if wide_button(b1, "✍️ Handwritten Numbers",
+             type="primary" if st.session_state.page == "digits" else "secondary"):
+    st.session_state.page = "digits"
+    st.rerun()
+if wide_button(b2, "👕 Clothes & Shoes",
+             type="primary" if st.session_state.page == "fashion" else "secondary"):
+    st.session_state.page = "fashion"
+    st.rerun()
+
+st.write("")
+if st.session_state.page == "digits":
     demo("digits",
          "The AI reads a handwritten number from 0 to 9.",
          "Write one number on white paper with a dark pen, then take a clear photo of it.")
 else:
-    st.subheader("👕 Clothes & Shoes")
     demo("fashion",
          "The AI recognises 10 kinds of clothes, shoes and bags.",
          "Use a photo of one item (T-shirt, trousers, dress, coat, shoe, bag…) on a plain background.")
 
-st.markdown("---")
-st.caption("Developed by **Elaf Bahaa Aldein**")
+st.markdown("""
+<div class="footer">
+  Developed by <b>Elaf Bahaa Aldein</b> 💙<br>
+  AI Image Recognition | Using Deep Learning
+</div>
+""", unsafe_allow_html=True)
