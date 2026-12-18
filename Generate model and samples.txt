@@ -1,0 +1,59 @@
+import numpy as np, os, shutil
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+from PIL import Image
+tf.keras.utils.set_random_seed(42)
+
+os.makedirs("app_files/models", exist_ok=True)
+
+def digits_cnn():
+    return keras.Sequential([
+        keras.Input((28, 28, 1)),
+        layers.Conv2D(32, 3, activation="relu"), layers.BatchNormalization(),
+        layers.MaxPooling2D(), layers.Dropout(0.20),
+        layers.Conv2D(64, 3, activation="relu"), layers.BatchNormalization(),
+        layers.MaxPooling2D(), layers.Dropout(0.25),
+        layers.Flatten(), layers.Dense(128, activation="relu"), layers.Dropout(0.45),
+        layers.Dense(10, activation="softmax")])
+
+def fashion_cnn():
+    return keras.Sequential([
+        keras.Input((28, 28, 1)),
+        layers.Conv2D(32, 3, activation="relu"), layers.MaxPooling2D(),
+        layers.Conv2D(64, 3, activation="relu"), layers.MaxPooling2D(),
+        layers.Flatten(), layers.Dense(64, activation="relu"),
+        layers.Dense(10, activation="softmax")])
+
+jobs = [
+    ("digits",  keras.datasets.mnist,         "mnist_cnn.keras",   digits_cnn, 64, 0.1,
+     [str(i) for i in range(10)]),
+    ("fashion", keras.datasets.fashion_mnist, "fashion_cnn.keras", fashion_cnn, 32, 0.2,
+     ["0_tshirt", "1_trouser", "2_pullover", "3_dress", "4_coat",
+      "5_sandal", "6_shirt", "7_sneaker", "8_bag", "9_ankle_boot"]),
+]
+
+for folder, data, model_file, build, batch, val, names in jobs:
+    (x, y), (xt, yt) = data.load_data()
+    x, xt_n = x[..., None] / 255.0, xt[..., None] / 255.0
+
+    # 1. Train the model
+    model = build()
+    model.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+    model.fit(x, y, epochs=5, batch_size=batch, validation_split=val, verbose=2)
+    acc = model.evaluate(xt_n, yt, verbose=0)[1]
+    model.save(f"app_files/models/{model_file}")
+    print(f"\n✅ {model_file}: test accuracy = {acc*100:.2f}%\n")
+
+    # 2. Pick one example per class that the model gets right with the highest confidence
+    probs = model.predict(xt_n, verbose=0)
+    os.makedirs(f"app_files/samples/{folder}", exist_ok=True)
+    for c, name in enumerate(names):
+        good = np.where((yt == c) & (probs.argmax(1) == c))[0]
+        best = good[np.argmax(probs[good, c])]
+        Image.fromarray(xt[best]).save(f"app_files/samples/{folder}/{name}.png")
+    print(f"✅ {folder}: 10 example images saved\n")
+
+shutil.make_archive("app_files", "zip", "app_files")
+from google.colab import files
+files.download("app_files.zip")
