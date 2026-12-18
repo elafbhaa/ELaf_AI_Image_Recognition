@@ -4,6 +4,7 @@ Recognises handwritten digits (MNIST) and clothing items (Fashion-MNIST) with CN
 Author: Elaf Bahaa Aldein
 """
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -39,6 +40,17 @@ CONFIDENT = 0.60   # below this we tell the user the model is not sure
 # ---------------------------------------------------------------
 # Loading (cached, so it happens only once)
 # ---------------------------------------------------------------
+def find_file(name):
+    """Look for a file next to app.py first, then in any sub-folder."""
+    direct = APP_DIR / name
+    if direct.exists():
+        return direct
+    for f in APP_DIR.rglob(name):
+        if ".venv" not in f.parts:
+            return f
+    return None
+
+
 def build_digits_cnn():
     L = keras.layers
     return keras.Sequential([
@@ -66,9 +78,9 @@ BUILDERS = {"models/mnist_cnn.keras": build_digits_cnn, "models/fashion_cnn.kera
 
 @st.cache_resource(show_spinner="Starting the AI model…")
 def load_model(path):
-    full = APP_DIR / path
-    if not full.exists():
-        print(f"[app] model file not found: {full}")
+    full = find_file(Path(path).name)       # works whether the file is in models/ or at the top level
+    if full is None:
+        print(f"[app] model file not found: {Path(path).name}")
         return None
     try:
         model = keras.models.load_model(full, compile=False)
@@ -86,10 +98,28 @@ def load_model(path):
     return model
 
 
+SAMPLE_PATTERNS = {
+    "samples/digits": re.compile(r"^\d$"),               # 0.png … 9.png
+    "samples/fashion": re.compile(r"^\d_[a-z_]+$"),      # 0_tshirt.png … 9_ankle_boot.png
+}
+
+
 @st.cache_data
 def load_samples(folder):
-    files = sorted((APP_DIR / folder).glob("*.png"))
-    return [(f.stem, np.array(Image.open(f).convert("L").resize((28, 28)), "float32") / 255.0) for f in files]
+    """Find the example images in samples/… or anywhere in the repo, by their file names."""
+    pattern = SAMPLE_PATTERNS[folder]
+    files = {}
+    for f in APP_DIR.rglob("*"):
+        if f.suffix.lower() == ".png" and pattern.match(f.stem.lower()) and ".venv" not in f.parts:
+            files.setdefault(f.stem.lower(), f)
+    out = []
+    for stem in sorted(files):
+        try:
+            img = Image.open(files[stem]).convert("L").resize((28, 28))
+            out.append((stem, np.array(img, "float32") / 255.0))
+        except Exception:
+            pass
+    return out
 
 
 # ---------------------------------------------------------------
