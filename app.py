@@ -244,6 +244,12 @@ st.markdown(f"""
 .result .bar {{ background: #DBEAFE; border-radius: 99px; height: 12px; overflow: hidden; }}
 .result .fill {{ height: 100%; border-radius: 99px; }}
 .result .conf {{ font-size: .85rem; color: #475569; margin-top: 6px; }}
+.guess {{ display: grid; grid-template-columns: 8.5rem 1fr 3rem; align-items: center; gap: .7rem;
+          margin: .55rem 0; text-align: left; }}
+.guess span {{ font-weight: 600; white-space: nowrap; }} .guess.first span {{ font-weight: 800; font-size: 1.1rem; }}
+.guess i {{ display: block; height: 10px; border-radius: 99px; background: #DBEAFE; overflow: hidden; }}
+.guess u {{ display: block; height: 100%; border-radius: 99px; background: #F59E0B; }}
+.guess.first u {{ background: {BLUE}; }} .guess b {{ color: #475569; text-align: right; }}
 .footer {{ text-align: center; font-size: .8rem; color: #94A3B8; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #E2E8F0; }}
 .footer b {{ color: {BLUE_DARK}; }}
 </style>
@@ -272,6 +278,16 @@ def show_result(task, img28, preview=None):
     col_img, col_res = st.columns([1, 2])
     with col_img:
         st.image(preview if preview is not None else np.uint8(img28 * 255), width=170)
+    if not sure and task == "fashion":
+        # not sure: show the three closest answers, so visitors see how the model is torn
+        rows = "".join(
+            f'<div class="guess{" first" if n == 0 else ""}"><span>{cfg["icons"][i]} {cfg["classes"][i]}</span>'
+            f'<i><u style="width:{probs[i]:.0%}"></u></i><b>{probs[i]:.0%}</b></div>'
+            for n, i in enumerate(np.argsort(probs)[::-1][:3])
+        )
+        col_res.markdown(f'<div class="result"><p class="label">Not sure. Its top 3 guesses:</p>{rows}</div>',
+                         unsafe_allow_html=True)
+        return
     with col_res:
         st.markdown(f"""
         <div class="result">
